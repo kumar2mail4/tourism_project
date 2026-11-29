@@ -1,0 +1,59 @@
+name: MLOps Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["models/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  register-data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python src/data_register.py
+
+  prepare-data:
+    needs: register-data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python src/data_prep.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: splits
+          path: artifacts/
+
+  train-model:
+    needs: prepare-data
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11", cache: pip }
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: splits
+          path: artifacts/
+      - run: python src/train.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlruns
+          path: mlruns/
+      - name: Commit model to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add models/best_model.joblib
+          git diff --cached --quiet || git commit -m "Update trained model [skip ci]"
+          git push origin main
