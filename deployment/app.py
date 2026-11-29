@@ -6,7 +6,7 @@ st.title("Wellness Tourism Package Predictor")
 
 @st.cache_resource
 def load():
-    return joblib.load("deployment/best_model.joblib")
+    return joblib.load("model_building/best_model.joblib")
 
 model = load()
 
